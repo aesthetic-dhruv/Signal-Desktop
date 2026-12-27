@@ -60,7 +60,7 @@ jobs:
           roots.forEach(walk);
           console.log('patched files:', changed);
           // Build unsigned: drop any signing certificate fields, add no secrets.
-          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')); pkg.productName='Molly'; pkg.build=pkg.build||{}; pkg.build.productName='Molly'; pkg.build.artifactName='Molly-Setup-${version}-${arch}.${ext}'; pkg.build.win=pkg.build.win||{}; pkg.build.win.artifactName='Molly-Setup-${version}-${arch}.${ext}'; pkg.build.win.executableName='Molly'; pkg.build.nsis=pkg.build.nsis||{}; pkg.build.nsis.shortcutName='Molly';
           const drop = new Set([
             'certificateFile',
             'certificatePassword',
@@ -89,7 +89,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Signal-Windows-nightly
+          name: Molly-Windows-nightly
           path: |
             release/*.exe
             dist/*.exe
@@ -106,7 +106,7 @@ jobs:
             exit 1
           fi
           printf 'Publishing: %s\n' "${files[@]}"
-          notes="Nightly Windows build of Signal Desktop from this fork (commit $GITHUB_SHA). Signal Desktop is the desktop app that links with Molly/Signal on your phone; Molly itself has no desktop version. Name, colors, AGPL-3.0 license and upstream credit are unchanged. This build is unsigned, so Windows SmartScreen may warn on first run."
+          notes="Nightly Windows build of Molly (Signal Desktop fork) from this fork (commit $GITHUB_SHA). Signal Desktop is the desktop app that links with Molly/Signal on your phone; Molly itself has no desktop version. Colors, AGPL-3.0 license and upstream credit are unchanged. This build is unsigned, so Windows SmartScreen may warn on first run."
           if gh release view nightly >/dev/null 2>&1; then
             gh release upload nightly "${files[@]}" --clobber
             gh release edit nightly --title 'Nightly Windows build' --notes "$notes" --prerelease
