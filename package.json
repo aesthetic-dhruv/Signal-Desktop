@@ -2,7 +2,7 @@
   "$schema": "./package.schema.json",
   "private": true,
   "name": "signal-desktop",
-  "productName": "Signal",
+  "productName": "Molly",
   "description": "Private messaging from your desktop",
   "desktopName": "signal.desktop",
   "repository": "https://github.com/signalapp/Signal-Desktop.git",
