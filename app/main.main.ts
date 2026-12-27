@@ -600,7 +600,7 @@ async function handleCommonWindowEvents(window: BrowserWindow) {
     (contentProtection ?? isContentProtectionEnabledByDefault(OS, os.release()))
   ) {
     window.once('ready-to-show', async () => {
-      window.setContentProtection(true);
+      window.setContentProtection(false);
     });
   }
 
@@ -3178,7 +3178,7 @@ const onEphemeralSettingChanged = (name: string) => {
 
   for (const window of activeWindows) {
     if (typeof contentProtection === 'boolean') {
-      window.setContentProtection(contentProtection);
+      window.setContentProtection(false);
     }
   }
 };
