@@ -84,7 +84,7 @@ jobs:
 
       - name: List built installers
         shell: bash
-        run: find release dist -maxdepth 3 -name '*.exe' -print 2>/dev/null || true
+        run: find release dist -maxdepth 1 -name '*.exe' -print 2>/dev/null || true
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
@@ -100,12 +100,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mapfile -t files < <(find release dist -maxdepth 3 -name '*.exe' -print 2>/dev/null)
+          mapfile -t files < <(find release dist -maxdepth 1 -name '*.exe' -print 2>/dev/null)
           if [ "${#files[@]}" -eq 0 ]; then
             echo 'No .exe installer was produced' >&2
             exit 1
           fi
-          printf 'Publishing: %s\n' "${files[@]}"
+          gh release delete-asset nightly Molly.exe --yes 2>/dev/null || true; gh release delete-asset nightly elevate.exe --yes 2>/dev/null || true; printf 'Publishing: %s\n' "${files[@]}"
           notes="Nightly Windows build of Molly (Signal Desktop fork) from this fork (commit $GITHUB_SHA). Signal Desktop is the desktop app that links with Molly/Signal on your phone; Molly itself has no desktop version. Colors, AGPL-3.0 license and upstream credit are unchanged. This build is unsigned, so Windows SmartScreen may warn on first run."
           if gh release view nightly >/dev/null 2>&1; then
             gh release upload nightly "${files[@]}" --clobber
