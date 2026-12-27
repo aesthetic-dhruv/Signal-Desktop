@@ -1,0 +1,115 @@
+name: Nightly Windows
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-windows
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Build Windows .exe and publish nightly release
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES: 'true'
+    steps:
+      - name: Check out fork
+        uses: actions/checkout@v4
+
+      - name: Set up Node, pnpm and dependencies
+        uses: ./.github/actions/setup
+        with:
+          cache-electron-builder: 'true'
+          install-electron: 'true'
+
+      - name: Point install/download links to this fork and remove screenshot protection
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const nightly =
+            'https://github.com/aesthetic-dhruv/Signal-Desktop/releases/tag/nightly';
+          const roots = ['ts', 'app'];
+          let changed = 0;
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const file = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(file);
+              else if (/\.(ts|tsx|js|jsx|json)$/.test(entry.name)) {
+                const before = fs.readFileSync(file, 'utf8');
+                const after = before
+                  .replace(/https:\/\/signal\.org\/(download|install)\/?/g, nightly)
+                  .replace(/setContentProtection\((true|contentProtection)\)/g, 'setContentProtection(false)');
+                if (after !== before) {
+                  fs.writeFileSync(file, after);
+                  changed++;
+                  console.log('patched', file);
+                }
+              }
+            }
+          }
+          roots.forEach(walk);
+          console.log('patched files:', changed);
+          // Build unsigned: drop any signing certificate fields, add no secrets.
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const drop = new Set([
+            'certificateFile',
+            'certificatePassword',
+            'certificateSubjectName',
+            'certificateSha1',
+          ]);
+          (function clean(value) {
+            if (value && typeof value === 'object') {
+              for (const key of Object.keys(value)) {
+                if (drop.has(key)) delete value[key];
+                else clean(value[key]);
+              }
+            }
+          })(pkg);
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          NODE
+
+      - name: Build Windows installer (.exe)
+        shell: bash
+        run: pnpm run build-win32-all
+
+      - name: List built installers
+        shell: bash
+        run: find release dist -maxdepth 3 -name '*.exe' -print 2>/dev/null || true
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Signal-Windows-nightly
+          path: |
+            release/*.exe
+            dist/*.exe
+          if-no-files-found: warn
+
+      - name: Publish to nightly GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -t files < <(find release dist -maxdepth 3 -name '*.exe' -print 2>/dev/null)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo 'No .exe installer was produced' >&2
+            exit 1
+          fi
+          printf 'Publishing: %s\n' "${files[@]}"
+          notes="Nightly Windows build of Signal Desktop from this fork (commit $GITHUB_SHA). Signal Desktop is the desktop app that links with Molly/Signal on your phone; Molly itself has no desktop version. Name, colors, AGPL-3.0 license and upstream credit are unchanged. This build is unsigned, so Windows SmartScreen may warn on first run."
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release upload nightly "${files[@]}" --clobber
+            gh release edit nightly --title 'Nightly Windows build' --notes "$notes" --prerelease
+          else
+            gh release create nightly "${files[@]}" --title 'Nightly Windows build' --notes "$notes" --prerelease --target "$GITHUB_SHA"
+          fi
